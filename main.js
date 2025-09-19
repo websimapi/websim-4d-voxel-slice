@@ -1,5 +1,3 @@
-
-```javascript
 import * as THREE from 'three';
 import { World4D } from './world.js';
 import { setupControls } from './controls.js';
