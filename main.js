@@ -12,7 +12,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 500);
-camera.position.set(8, 10, 18);
+camera.position.set(8, 30, 18);
 
 const hemi = new THREE.HemisphereLight(0xffffff, 0xb0b0b0, 0.8);
 scene.add(hemi);
