@@ -180,8 +180,8 @@ refreshSlice();
 requestAnimationFrame(tick);
 
 window.addEventListener('unhandledrejection', (e)=> {
-  console.warn('Unhandled promise rejection suppressed:', e.reason);
   e.preventDefault();
+  console.warn('Suppressed unhandledrejection');
 });
 window.addEventListener('error', (e)=> {
   console.error('Caught window error:', e.message || e.error);
