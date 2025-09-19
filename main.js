@@ -114,9 +114,25 @@ function interactPlaceBreak(place) {
 canvas.addEventListener('click', (e)=>{
   setPointerLock();
 });
+let holdTimer = null, repeatTimer = null;
+function clearBreakTimers(){
+  if (holdTimer){ clearTimeout(holdTimer); holdTimer=null; }
+  if (repeatTimer){ clearInterval(repeatTimer); repeatTimer=null; }
+}
 canvas.addEventListener('pointerdown', (e)=>{
-  interactPlaceBreak(currentMode()==='place');
+  if (currentMode()==='place'){
+    interactPlaceBreak(true);
+  } else {
+    clearBreakTimers();
+    holdTimer = setTimeout(()=>{
+      interactPlaceBreak(false);
+      repeatTimer = setInterval(()=> interactPlaceBreak(false), 130);
+    }, 250);
+  }
 });
+window.addEventListener('pointerup', clearBreakTimers);
+window.addEventListener('pointercancel', clearBreakTimers);
+window.addEventListener('blur', clearBreakTimers);
 
 let last = performance.now(), acc=0, frames=0, fpsT=0;
 let lastOrigin = `${world.originChunk.x}|${world.originChunk.z}`;
