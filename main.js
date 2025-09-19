@@ -98,7 +98,10 @@ function interactPlaceBreak(place) {
   const intersects = raycaster.intersectObjects(meshes, false);
   if (intersects.length) {
     const hit = intersects[0];
-    const p = new THREE.Vector3().setFromMatrixPosition(hit.instanceMatrix ? new THREE.Matrix4().fromArray(hit.object.instanceMatrix.array, hit.instanceId*16) : hit.object.matrix);
+    const im = new THREE.Matrix4();
+    if (hit.instanceId !== undefined) { hit.object.getMatrixAt(hit.instanceId, im); im.multiply(hit.object.matrixWorld); }
+    else { im.copy(hit.object.matrixWorld); }
+    const p = new THREE.Vector3().setFromMatrixPosition(im);
     const block = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) };
     if (place) {
       const n = hit.face.normal.clone();
