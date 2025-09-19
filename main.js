@@ -1,9 +1,10 @@
+
+```javascript
 import * as THREE from 'three';
 import { World4D } from './world.js';
 import { setupControls } from './controls.js';
 import { setupUI } from './ui.js';
 
-/* ...existing code... */
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -20,12 +21,10 @@ const dir = new THREE.DirectionalLight(0xffffff, 0.8);
 dir.position.set(10,20,10);
 scene.add(dir);
 
-/* ground helper grid */
 const grid = new THREE.GridHelper(200, 200, 0x999999, 0xdddddd);
 grid.position.y = 0;
 scene.add(grid);
 
-/* Instanced meshes per block type */
 const blockGeometries = {
   dirt: new THREE.BoxGeometry(1,1,1),
   stone: new THREE.BoxGeometry(1,1,1),
@@ -38,7 +37,7 @@ const blockMaterials = {
 const world = new World4D({
   seed: 1337,
   chunkSize: 16,
-  viewRadius: 3, // expand view for richer scene
+  viewRadius: 3, 
   yMax: 48
 });
 
@@ -52,6 +51,13 @@ scene.add(instanced.dirt, instanced.stone);
 
 let wSlice = 0;
 let sliceThickness = 0.51;
+
+// Player collider (AABB centered at camera)
+const player = {
+  velY: 0,
+  onGround: false,
+  half: { x: 0.35, y: 0.9, z: 0.35 }
+};
 
 const { getMoveVector, getLookDelta, jumping, requestJump, setPointerLock } = setupControls(canvas, camera);
 const { bindUI, setFPS, onSliceChange, currentMode } = setupUI((val)=> {
@@ -87,10 +93,8 @@ function onResize(){
 }
 addEventListener('resize', onResize);
 
-/* Simple raycaster for interact */
 const raycaster = new THREE.Raycaster();
 function interactPlaceBreak(place) {
-  // cast from camera center
   raycaster.setFromCamera({x:0,y:0}, camera);
   const meshes = [instanced.dirt, instanced.stone];
   const intersects = raycaster.intersectObjects(meshes, false);
@@ -116,32 +120,63 @@ canvas.addEventListener('pointerdown', (e)=>{
   interactPlaceBreak(currentMode()==='place');
 });
 
-/* Animation loop */
 let last = performance.now(), acc=0, frames=0, fpsT=0;
 let lastOrigin = `${world.originChunk.x}|${world.originChunk.z}`;
 function tick(now){
   const dt = Math.min(0.05, (now-last)/1000); last = now;
   fpsT += dt; frames++; if (fpsT>=1){ setFPS(Math.round(frames/fpsT)); frames=0; fpsT=0; }
 
-  // movement
-  const mv = getMoveVector();
-  camera.position.add(mv.multiplyScalar(8*dt));
-  // gravity & jump (simple)
-  if (!jumping.grounded) camera.position.y -= 9.8*dt;
-  if (camera.position.y < 2){ camera.position.y = 2; jumping.grounded = true; } else jumping.grounded=false;
+  const mv = getMoveVector().multiplyScalar(6*dt);
+  sweepAxis('x', mv.x);
+  sweepAxis('z', mv.z);
+  if (jumping.pressed && player.onGround){ player.velY = 6.0; player.onGround = false; jumping.pressed = false; }
+  player.velY += -16 * dt;
+  sweepAxis('y', player.velY * dt);
+  jumping.grounded = player.onGround;
 
-  // look
   const look = getLookDelta();
   camera.rotation.order='YXZ';
   camera.rotation.y -= look.x * 0.0025;
   camera.rotation.x = Math.max(-Math.PI/2+0.02, Math.min(Math.PI/2-0.02, camera.rotation.x - look.y * 0.0025));
 
-  // update world around camera if moved across chunks
   world.updateOrigin(camera.position, Math.round(wSlice));
   const ok = `${world.originChunk.x}|${world.originChunk.z}`;
   if (ok !== lastOrigin){ lastOrigin = ok; refreshSlice(); }
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
+}
+
+const EPS = 0.001;
+function sweepAxis(axis, delta){
+  if (delta === 0) return;
+  const pos = camera.position;
+  const half = player.half;
+  const min = { x: pos.x - half.x, y: pos.y - half.y, z: pos.z - half.z };
+  const max = { x: pos.x + half.x, y: pos.y + half.y, z: pos.z + half.z };
+  const sign = Math.sign(delta);
+  const tryPos = (v)=>{ pos[axis] = v; };
+  const targetMin = min[axis] + delta, targetMax = max[axis] + delta;
+  const face = sign>0 ? Math.floor(targetMax) : Math.floor(targetMin);
+  const y0 = Math.floor(min.y), y1 = Math.floor(max.y);
+  const x0 = Math.floor(min.x), x1 = Math.floor(max.x);
+  const z0 = Math.floor(min.z), z1 = Math.floor(max.z);
+  let hit = false;
+  for (let y=y0; y<=y1 && !hit; y++){
+    for (let z=z0; z<=z1 && !hit; z++){
+      for (let x=x0; x<=x1 && !hit; x++){
+        const bx = axis==='x' ? face : x;
+        const by = axis==='y' ? face : y;
+        const bz = axis==='z' ? face : z;
+        if (world.isSolid(bx, by, bz, wSlice)){
+          if (axis==='x'){ tryPos(sign>0 ? face - half.x - EPS : face + 1 + half.x + EPS); }
+          else if (axis==='y'){ tryPos(sign>0 ? face - half.y - EPS : face + 1 + half.y + EPS); player.onGround = sign<0; if (player.onGround) player.velY = 0; }
+          else { tryPos(sign>0 ? face - half.z - EPS : face + 1 + half.z + EPS); }
+          hit = true;
+        }
+      }
+    }
+  }
+  if (!hit){ tryPos(pos[axis] + delta); if (axis==='y') player.onGround = false; }
 }
 refreshSlice();
 requestAnimationFrame(tick);

@@ -100,5 +100,18 @@ export class World4D {
   placeBlock(x,y,z,w,type='dirt'){
     this.overrides.set(`${x}|${y}|${z}|${Math.round(w)}`, type);
   }
+
+  isSolid(x,y,z,wCenter){
+    const wR = Math.round(wCenter);
+    if (y < 0) return true;
+    const key = `${x}|${y}|${z}|${wR}`;
+    const ov = this.overrides.get(key);
+    if (ov === 'remove') return false;
+    if (ov) return true;
+    const h = Math.floor(14 + 10*this.noise(x*0.05, 0, z*0.05, wR*0.02));
+    if (y >= Math.min(this.yMax, h)) return false;
+    const cave = this.noise(x*0.12+3.1, y*0.18, z*0.12-1.7, wR*0.07) > 0.55;
+    return !cave;
+  }
 }
 /* ...existing code... */

@@ -74,7 +74,7 @@ export function setupControls(canvas, camera){
   }
 
   function requestJump(){
-    if (jumping.grounded){ jumping.grounded=false; }
+    jumping.pressed = true; // consumed by main when grounded
   }
 
   return { getMoveVector, getLookDelta, jumping, requestJump, setPointerLock };
