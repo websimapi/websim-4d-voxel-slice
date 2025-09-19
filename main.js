@@ -197,11 +197,3 @@ function sweepAxis(axis, delta){
 }
 refreshSlice();
 requestAnimationFrame(tick);
-
-window.addEventListener('unhandledrejection', (e)=> {
-  e.preventDefault();
-  console.warn('Suppressed unhandledrejection');
-});
-window.addEventListener('error', (e)=> {
-  console.error('Caught window error:', e.message || e.error);
-});
