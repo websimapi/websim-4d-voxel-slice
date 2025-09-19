@@ -9,11 +9,7 @@ input[type=range]{flex:1}
 button{appearance:none;border:1px solid var(--ui2);background:var(--ui);padding:8px 10px;border-radius:8px;color:var(--fg)}
 button:active{transform:scale(0.98)}
 #fps{margin-left:auto;color:var(--muted);min-width:64px;text-align:right}
-#crosshair{position:fixed;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);pointer-events:none}
-#crosshair::before,#crosshair::after{content:"";position:absolute;background:var(--fg)}
-#crosshair::before{left:6px;top:0;width:2px;height:14px;opacity:.6}
-#crosshair::after{top:6px;left:0;width:14px;height:2px;opacity:.6}
+#crosshair{position:fixed;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);pointer-events:none; background: conic-gradient(currentColor calc(var(--p,0)*1%), transparent 0); border-radius:50%}
 #joystick{position:fixed;left:12px;bottom:96px;width:160px;height:160px;opacity:.9}
 @media (min-width: 900px){ #joystick{display:none} }
 /* ...existing styles... */
-

@@ -117,25 +117,25 @@ function interactPlaceBreak(place) {
 canvas.addEventListener('click', (e)=>{
   setPointerLock();
 });
-let holdTimer = null, repeatTimer = null;
-function clearBreakTimers(){
-  if (holdTimer){ clearTimeout(holdTimer); holdTimer=null; }
-  if (repeatTimer){ clearInterval(repeatTimer); repeatTimer=null; }
-}
+
+let breakState = { active:false, pointerId:null, moved:false, moveAccum:0, lastBlock:null, startT:0, progress:0 };
+const PROG_TIME = 5.0, MOVE_CANCEL_PX = 10;
+
 canvas.addEventListener('pointerdown', (e)=>{
-  if (currentMode()==='place'){
-    interactPlaceBreak(true);
-  } else {
-    clearBreakTimers();
-    holdTimer = setTimeout(()=>{
-      interactPlaceBreak(false);
-      repeatTimer = setInterval(()=> interactPlaceBreak(false), 130);
-    }, 250);
-  }
+  if (currentMode()==='place'){ interactPlaceBreak(true); return; }
+  breakState = { active:true, pointerId:e.pointerId, moved:false, moveAccum:0, lastBlock:null, startT:performance.now(), progress:0 };
 });
-window.addEventListener('pointerup', clearBreakTimers);
-window.addEventListener('pointercancel', clearBreakTimers);
-window.addEventListener('blur', clearBreakTimers);
+
+canvas.addEventListener('pointermove', (e)=>{
+  if (!breakState.active || e.pointerId!==breakState.pointerId) return;
+  breakState.moveAccum += Math.hypot(e.movementX||0, e.movementY||0);
+  if (breakState.moveAccum > MOVE_CANCEL_PX){ breakState.moved = true; breakState.progress = 0; breakState.lastBlock = null; }
+});
+
+function resetBreak(){ breakState.active=false; breakState.progress=0; document.getElementById('crosshair').style.setProperty('--p', 0); }
+window.addEventListener('pointerup', resetBreak);
+window.addEventListener('pointercancel', resetBreak);
+window.addEventListener('blur', resetBreak);
 
 let last = performance.now(), acc=0, frames=0, fpsT=0;
 let lastOrigin = `${world.originChunk.x}|${world.originChunk.z}`;
@@ -159,6 +159,35 @@ function tick(now){
   world.updateOrigin(camera.position, Math.round(wSlice));
   const ok = `${world.originChunk.x}|${world.originChunk.z}`;
   if (ok !== lastOrigin){ lastOrigin = ok; refreshSlice(); }
+
+  // mining progress while holding and aiming at same block
+  if (breakState.active && currentMode()==='break' && !breakState.moved){
+    raycaster.setFromCamera({x:0,y:0}, camera);
+    const meshes = [instanced.dirt, instanced.stone];
+    const hit = raycaster.intersectObjects(meshes, false)[0];
+    if (hit){
+      const im = new THREE.Matrix4();
+      if (hit.instanceId !== undefined){ hit.object.getMatrixAt(hit.instanceId, im); im.multiply(hit.object.matrixWorld); }
+      else { im.copy(hit.object.matrixWorld); }
+      const p = new THREE.Vector3().setFromMatrixPosition(im);
+      const blk = { x:Math.floor(p.x), y:Math.floor(p.y), z:Math.floor(p.z) };
+      const same = breakState.lastBlock && blk.x===breakState.lastBlock.x && blk.y===breakState.lastBlock.y && blk.z===breakState.lastBlock.z;
+      if (!same){ breakState.lastBlock = blk; breakState.startT = now; breakState.progress = 0; }
+      else {
+        breakState.progress = (now - breakState.startT)/1000;
+        const ratio = Math.min(1, breakState.progress/PROG_TIME);
+        document.getElementById('crosshair').style.setProperty('--p', ratio*100);
+        if (ratio>=1){
+          world.removeBlock(blk.x, blk.y, blk.z, Math.round(wSlice));
+          refreshSlice();
+          resetBreak();
+        }
+      }
+    } else { breakState.lastBlock=null; breakState.startT=now; breakState.progress=0; document.getElementById('crosshair').style.setProperty('--p', 0); }
+  } else {
+    document.getElementById('crosshair').style.setProperty('--p', 0);
+  }
+
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
