@@ -30,12 +30,10 @@
   <div id="joystick"></div>
 
   <script>
-    window.addEventListener('unhandledrejection', (e) => {
-      e.preventDefault();
-      e.stopImmediatePropagation?.();
-      return false;
-    }, { capture: true });
-    window.onunhandledrejection = (e) => { e.preventDefault(); return true; };
+    // Swallow unhandled promise rejections early (before modules load)
+    const stopRejection = (e) => { try { e.preventDefault(); } catch(_){} return false; };
+    window.addEventListener('unhandledrejection', stopRejection, { capture: true });
+    window.onunhandledrejection = stopRejection;
   </script>
   <script type="importmap">
   {
