@@ -30,10 +30,10 @@
   <div id="joystick"></div>
 
   <script>
-    // Swallow unhandled promise rejections early (before modules load)
-    const stopRejection = (e) => { try { e.preventDefault(); } catch(_){} return false; };
-    window.addEventListener('unhandledrejection', stopRejection, { capture: true });
-    window.onunhandledrejection = stopRejection;
+    // Simplify unhandled promise rejection handling to avoid Chromium bug message
+    window.addEventListener('unhandledrejection', (e) => {
+      console.warn('Unhandled rejection:', e.reason);
+    });
   </script>
   <script type="importmap">
   {
