@@ -38,8 +38,8 @@ const blockMaterials = {
 const world = new World4D({
   seed: 1337,
   chunkSize: 16,
-  viewRadius: 2, // chunks around player
-  yMax: 24
+  viewRadius: 3, // expand view for richer scene
+  yMax: 48
 });
 
 const instanced = {
@@ -118,6 +118,7 @@ canvas.addEventListener('pointerdown', (e)=>{
 
 /* Animation loop */
 let last = performance.now(), acc=0, frames=0, fpsT=0;
+let lastOrigin = `${world.originChunk.x}|${world.originChunk.z}`;
 function tick(now){
   const dt = Math.min(0.05, (now-last)/1000); last = now;
   fpsT += dt; frames++; if (fpsT>=1){ setFPS(Math.round(frames/fpsT)); frames=0; fpsT=0; }
@@ -137,7 +138,8 @@ function tick(now){
 
   // update world around camera if moved across chunks
   world.updateOrigin(camera.position, Math.round(wSlice));
-  // optional: refresh slice occasionally when moved across chunk or w changed (handled in onSliceChange)
+  const ok = `${world.originChunk.x}|${world.originChunk.z}`;
+  if (ok !== lastOrigin){ lastOrigin = ok; refreshSlice(); }
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }

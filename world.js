@@ -10,6 +10,7 @@ export class World4D {
     this.noise = makeNoise4D(seed);
     this.chunks = new Map(); // key: cx,cy,cz,cw not needed for y; we're storing 4D but we slice on w
     this.originChunk = { x:0, z:0, w:0 };
+    this.overrides = new Map(); // key: x|y|z|wRound -> 'remove' or type
   }
 
   key(x,z,w){ return `${x}|${z}|${w}`; }
@@ -60,49 +61,44 @@ export class World4D {
 
   getBlocksForSlice(wCenter, thickness, focus){
     const result = { dirt: [], stone: [] };
-    const cs = this.chunkSize;
-    const cw = Math.floor(wCenter / cs);
-    this.ensureChunksAround(this.originChunk.x, this.originChunk.z, cw);
-    const near = [];
-    for (let [k, arr] of this.chunks.entries()){
-      const [, , wStr] = k.split('|');
-      const w = parseInt(wStr,10);
-      if (Math.abs(w - cw) <= 1) near.push(arr);
-    }
-    const wMin = wCenter - thickness, wMax = wCenter + thickness;
-    for (let arr of near){
-      for (let b of arr){
-        if (b.w >= Math.floor(wMin/cs)*cs - cs && b.w <= Math.floor(wMax/cs)*cs + cs){
-          if (Math.abs((b.w) - wCenter) <= thickness){
-            result[b.type].push({ x:b.x, y:b.y, z:b.z });
+    const cs=this.chunkSize, vr=this.viewRadius, yMax=this.yMax, wR=Math.round(wCenter);
+    const cx0=this.originChunk.x, cz0=this.originChunk.z;
+    for(let cz=cz0-vr; cz<=cz0+vr; cz++){
+      for(let cx=cx0-vr; cx<=cx0+vr; cx++){
+        const baseX=cx*cs, baseZ=cz*cs;
+        for(let x=0;x<cs;x++) for(let z=0;z<cs;z++){
+          const gx=baseX+x, gz=baseZ+z;
+          const h=Math.floor(14+10*this.noise(gx*0.05, 0, gz*0.05, wCenter*0.02));
+          for(let y=0;y<Math.min(yMax,h);y++){
+            const cave=this.noise(gx*0.12+3.1, y*0.18, gz*0.12-1.7, wCenter*0.07)>0.55;
+            const key=`${gx}|${y}|${gz}|${wR}`;
+            const ov=this.overrides.get(key);
+            if (ov==='remove') continue;
+            const type = ov || (y>h-3?'dirt':'stone');
+            if (!cave) result[type].push({x:gx,y,z:gz});
           }
         }
       }
     }
-    // sort by distance for better culling feel (optional)
-    result.dirt.length = Math.min(result.dirt.length, 20000);
-    result.stone.length = Math.min(result.stone.length, 20000);
+    // add placed overrides in air
+    for (const [k,val] of this.overrides){
+      if (val==='remove') continue;
+      const [x,y,z,w]=k.split('|').map(Number);
+      if (w!==wR) continue;
+      if (Math.abs(Math.floor(x/cs)-cx0)<=vr && Math.abs(Math.floor(z/cs)-cz0)<=vr){
+        result[val].push({x,y,z});
+      }
+    }
     return result;
   }
 
   removeBlock(x,y,z,w){
-    // find matching block in loaded chunks near w
-    for (let [k, arr] of this.chunks.entries()){
-      const [cx, cz, cw] = k.split('|').map(Number);
-      if (Math.abs(cw - Math.floor(w/this.chunkSize))>1) continue;
-      const idx = arr.findIndex(b=>b.x===x && b.y===y && b.z===z);
-      if (idx>=0){ arr.splice(idx,1); return true; }
-    }
-    return false;
+    this.overrides.set(`${x}|${y}|${z}|${Math.round(w)}`, 'remove');
+    return true;
   }
 
   placeBlock(x,y,z,w,type='dirt'){
-    const cw = Math.floor(w/this.chunkSize);
-    const k = this.key(Math.floor(x/this.chunkSize), Math.floor(z/this.chunkSize), cw);
-    if (!this.chunks.has(k)) this.chunks.set(k, []);
-    const arr = this.chunks.get(k);
-    if (!arr.find(b=>b.x===x && b.y===y && b.z===z)) arr.push({ x,y,z,w: cw*this.chunkSize, type });
+    this.overrides.set(`${x}|${y}|${z}|${Math.round(w)}`, type);
   }
 }
 /* ...existing code... */
-
