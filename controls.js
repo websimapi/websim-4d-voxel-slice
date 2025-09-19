@@ -42,20 +42,17 @@ export function setupControls(canvas, camera){
   canvas.addEventListener('touchend', e=>{ touchLookId=null; prev=null; }, {passive:true});
 
   // nipple joystick for mobile movement
-  const manager = nipplejs.create({
-    zone: document.getElementById('joystick'),
-    mode: 'dynamic',
-    color: 'black',
-    size: 120
-  });
+  const zoneEl = document.getElementById('joystick');
   let joy = { x:0, y:0 };
-  manager.on('move', (evt, data)=>{
-    const rad = data.angle ? data.angle.radian : 0;
-    const dist = Math.min(1, (data.distance || 0)/60);
-    joy.x = Math.cos(rad) * dist;
-    joy.y = Math.sin(rad) * dist;
-  });
-  manager.on('end', ()=>{ joy.x=0; joy.y=0; });
+  if (zoneEl) {
+    const manager = nipplejs.create({ zone: zoneEl, mode: 'dynamic', color: 'black', size: 120 });
+    manager.on('move', (evt, data)=>{
+      const rad = data.angle ? data.angle.radian : 0;
+      const dist = Math.min(1, (data.distance || 0)/60);
+      joy.x = Math.cos(rad) * dist; joy.y = Math.sin(rad) * dist;
+    });
+    manager.on('end', ()=>{ joy.x=0; joy.y=0; });
+  }
 
   function getMoveVector(){
     const forward = (keys.has('KeyW')?1:0) - (keys.has('KeyS')?1:0);

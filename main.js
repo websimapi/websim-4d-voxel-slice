@@ -143,5 +143,11 @@ function tick(now){
 }
 refreshSlice();
 requestAnimationFrame(tick);
-/* ...existing code... */
 
+window.addEventListener('unhandledrejection', (e)=> {
+  console.warn('Unhandled promise rejection suppressed:', e.reason);
+  e.preventDefault();
+});
+window.addEventListener('error', (e)=> {
+  console.error('Caught window error:', e.message || e.error);
+});
