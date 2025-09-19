@@ -1,4 +1,5 @@
 import nipplejs from 'nipplejs';
+import { Vector3 } from 'three';
 
 /* ...existing code... */
 export function setupControls(canvas, camera){
@@ -61,7 +62,7 @@ export function setupControls(canvas, camera){
     const strafe = (keys.has('KeyD')?1:0) - (keys.has('KeyA')?1:0);
     const jx = strafe + joy.x;
     const jy = forward + (-joy.y);
-    const dir = new THREE.Vector3();
+    const dir = new Vector3();
     // compute from camera yaw only
     const yaw = camera.rotation.y;
     dir.x = (Math.sin(yaw)*jy) + (Math.cos(yaw)*jx);
@@ -82,4 +83,3 @@ export function setupControls(canvas, camera){
   return { getMoveVector, getLookDelta, jumping, requestJump, setPointerLock };
 }
 /* ...existing code... */
-
